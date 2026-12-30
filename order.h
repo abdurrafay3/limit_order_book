@@ -5,6 +5,7 @@
 struct TradeOrder {
   std::int64_t price; // not double because 10.1 + 0.02 == 10.03 returns false
   int order_id;
+  int quantity;
   bool is_buy;
   char ticker[8];
 };
