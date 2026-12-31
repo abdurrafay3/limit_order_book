@@ -10,4 +10,11 @@ struct TradeOrder {
   char ticker[8];
 };
 
+struct Trade {
+  std::int64_t price;
+  int quantity;
+  int buy_id;
+  int sell_id;
+};
+
 #endif 

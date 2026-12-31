@@ -9,13 +9,6 @@
 #include <map>
 #include <vector>
 
-struct Trade {
-  std::int64_t price;
-  int quantity;
-  int buy_id;
-  int sell_id;
-};
-
 /**A helper that searches for an order_id in T*/
 template <typename Map>
 bool searchHelper(Map& mapToSearch, int order_id) {
@@ -34,7 +27,7 @@ bool searchHelper(Map& mapToSearch, int order_id) {
   return false;
 }
 
-struct LimitOrderBook {
+struct LimitOrderBookV1 {
   std::map<std::int64_t, std::deque<TradeOrder>, std::greater<std::int64_t>>
       bids;
   std::map<std::int64_t, std::deque<TradeOrder>> asks;
@@ -95,37 +88,7 @@ struct LimitOrderBook {
 
   /** Return true if it was found. Otherwise, returns false*/
   bool cancel(int order_id) {
-    // first we iterate through bids
-    auto bid_it = bids.begin();
-    while (bid_it != bids.end()) {
-      auto &queue = bid_it->second;
-      for (auto queue_it = queue.begin(); queue_it != queue.end(); queue_it++) {
-        if (queue_it->order_id == order_id) {
-          // we found so we remove it from this queue
-          queue_it = queue.erase(queue_it);
-          if (queue.empty())
-            bid_it = bids.erase(bid_it);
-          return true;
-        }
-      }
-      bid_it++;
-    }
-    // now we iterate through asks
-
-    while (bid_it != asks.end()) {
-      auto &queue = bid_it->second;
-      for (auto queue_it = queue.begin(); queue_it != queue.end(); queue_it++) {
-        if (queue_it->order_id == order_id) {
-          // we found so we remove it from this queue
-          queue_it = queue.erase(queue_it);
-          if (queue.empty())
-            bid_it = asks.erase(bid_it);
-          return true;
-        }
-      }
-      bid_it++;
-    }
-    return false;
+    return searchHelper(asks, order_id) || searchHelper(bids, order_id);
   }
 };
 
