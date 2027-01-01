@@ -1,6 +1,7 @@
 #include <iostream>
 #include "limitorder.h"
 #include <numeric>
+#include "limitorderv2.h"
 #include <vector>
 #include <random>
 #include <chrono>
@@ -21,8 +22,9 @@ struct Latencies {
 };
 
 /** The generator that runs all the operations */
+template <typename Book>
 Latencies runOperations(const std::vector<Op>& operations) {
-  LimitOrderBookV1 b;
+  Book b;
   Latencies latencies;
   latencies.cancel_latencies.reserve(operations.size());
   latencies.add_latencies.reserve(operations.size());
@@ -56,7 +58,7 @@ void generate_report(const char* name, std::vector<std::int64_t> latencies) {
   int p999 = latencies[n * 999/1000];
   std::int64_t max_val = latencies.back();
   double mean_val = std::accumulate(latencies.begin(), latencies.end(), std::int64_t{0}) / static_cast<double>(n);
-  printf("%-6s n=%zu p50=%lld p99=%lld p99.9=%lld max=%lld mean=%.1f ns \n", name, n, (long long)median, (long long)p99, (long long)p999, (long long)max_val, mean_val);
+  printf("%-6s n=%zu p50=%lld p99=%lld p99.9=%lld max=%lld mean=%.1f ns Trade count:  \n", name, n, (long long)median, (long long)p99, (long long)p999, (long long)max_val, mean_val);
 }
 
 int main() {
@@ -93,9 +95,18 @@ int main() {
     }
   }
   // now we run the generator
-  Latencies latencies = runOperations(operations);
+  Latencies latenciesv1 = runOperations<LimitOrderBookV1>(operations);
+  Latencies latenciesv2 = runOperations<LimitOrderBookV2>(operations);
+  std::cout << "Latencies for version 1\n";
   std::cout << "Generating report for add latencies\n";
-  generate_report("add", latencies.add_latencies);
+  generate_report("add", latenciesv1.add_latencies);
   std::cout << "Generating report for cancel latencies\n";
-  generate_report("cancel", latencies.cancel_latencies);
+  generate_report("cancel", latenciesv1.cancel_latencies);
+  printf("Trade count: %lld", latenciesv1.trade_count);
+  std::cout << "Latencies for version 2\n";
+  std::cout << "Generating report for add latencies\n";
+  generate_report("add", latenciesv2.add_latencies);
+  std::cout << "Generating report for cancel latencies\n";
+  generate_report("cancel", latenciesv2.cancel_latencies);
+  printf("Trade count: %lld", latenciesv2.trade_count);
 }
