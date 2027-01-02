@@ -2,6 +2,7 @@
 #include "limitorder.h"
 #include <numeric>
 #include "limitorderv2.h"
+#include "order.h"
 #include <vector>
 #include <random>
 #include <chrono>
@@ -19,7 +20,12 @@ struct Latencies {
   std::vector<std::int64_t> add_latencies;
   std::vector<std::int64_t> cancel_latencies;
   std::int64_t trade_count;
+  std::vector<Trade> all_trades;
 };
+
+bool same(const Trade& t1, const Trade& t2) {
+  return t1.price == t2.price && t1.quantity == t2.quantity && t1.buy_id == t2.buy_id && t1.sell_id == t2.sell_id;
+}
 
 /** The generator that runs all the operations */
 template <typename Book>
@@ -28,6 +34,7 @@ Latencies runOperations(const std::vector<Op>& operations) {
   Latencies latencies;
   latencies.cancel_latencies.reserve(operations.size());
   latencies.add_latencies.reserve(operations.size());
+  latencies.all_trades.reserve(operations.size());
   std::int64_t trade_count = 0;
   for (const Op& op : operations) {
     auto start = std::chrono::steady_clock::now();
@@ -41,6 +48,7 @@ Latencies runOperations(const std::vector<Op>& operations) {
     else {
       std::vector<Trade> ourTrades = b.add(op.order);
       end = std::chrono::steady_clock::now();
+      latencies.all_trades.insert(latencies.all_trades.end(), ourTrades.begin(), ourTrades.end());
       std::int64_t duration = std::chrono::duration_cast<std::chrono::nanoseconds>(end - start).count();
       trade_count += ourTrades.size();
       latencies.add_latencies.push_back(duration);
@@ -97,6 +105,20 @@ int main() {
   // now we run the generator
   Latencies latenciesv1 = runOperations<LimitOrderBookV1>(operations);
   Latencies latenciesv2 = runOperations<LimitOrderBookV2>(operations);
+  size_t v2_size = latenciesv2.all_trades.size();
+  size_t v1_size = latenciesv1.all_trades.size();
+  if (v1_size != v2_size) {
+    printf("Latencies v1 size: %zu Latencies v2 trades size: %zu \n", v1_size, v2_size);
+    return 1;
+  }
+  size_t i = 0;
+  for (; i < v1_size; i++) {
+    if (!same(latenciesv1.all_trades[i], latenciesv2.all_trades[i])) {
+      printf("Orders are not the same at index: %d \n", i);
+      break;
+    }
+  }
+  if (i == v1_size) std::cout << "All trades match\n";
   std::cout << "Latencies for version 1\n";
   std::cout << "Generating report for add latencies\n";
   generate_report("add", latenciesv1.add_latencies);
